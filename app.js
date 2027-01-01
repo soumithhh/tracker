@@ -645,10 +645,19 @@ async function saveSettingsValues(patch) {
   }
 }
 
+const MINUTES_PER_PAGE = 2; // Simple pace estimate for Physical/Ebook (1 page ≈ 2 mins)
+
+function estimateLogMinutes(log) {
+  const delta = Math.max(0, Number(log.Delta_Units) || 0);
+  if (log.Format === 'Audiobook') return Math.round(delta);
+  return Math.round(delta * MINUTES_PER_PAGE);
+}
+
 /* ---------- Analytics & Metrics ---------- */
 function computeMetrics() {
   const year = String(new Date().getFullYear());
   const yearlyGoal = Math.max(1, Number(state.settings.Yearly_Book_Goal) || 24);
+  const dailyMinutesGoal = Math.max(1, Number(state.settings.Daily_Minutes_Goal) || 40);
 
   const completedBooks = state.books.filter((b) => b.Status === 'Completed');
   const completedThisYear = completedBooks.filter((b) => {
@@ -659,7 +668,7 @@ function computeMetrics() {
   const currentlyReading = state.books.filter((b) => b.Status === 'Currently Reading');
   const tbrCount = state.books.filter((b) => b.Status === 'TBR').length;
 
-  // Total pages & audio mins from logs (or fallback to current units)
+  // Total pages & audio mins from current units
   let totalPages = 0;
   let totalAudioMins = 0;
   state.books.forEach((b) => {
@@ -667,13 +676,17 @@ function computeMetrics() {
     else totalPages += Number(b.Current_Units) || 0;
   });
 
-  // Active reading dates
+  // Active reading dates & minutes per day
   const dayCounts = {};
+  const dayMinutes = {};
   state.logs.forEach((l) => {
     const d = String(l.Date || '').slice(0, 10);
     if (!d) return;
     dayCounts[d] = (dayCounts[d] || 0) + 1;
+    dayMinutes[d] = (dayMinutes[d] || 0) + estimateLogMinutes(l);
   });
+
+  const todayMinutes = dayMinutes[todayISO()] || 0;
 
   // Current daily streak
   let streak = 0;
@@ -688,6 +701,9 @@ function computeMetrics() {
 
   return {
     yearlyGoal,
+    dailyMinutesGoal,
+    todayMinutes,
+    dayMinutes,
     completedCount: completedThisYear.length,
     totalCompleted: completedBooks.length,
     currentlyReading,
@@ -771,6 +787,16 @@ function renderDashboard() {
     dot.textContent = letter;
     streakStrip.appendChild(dot);
   }
+
+  // Daily Minutes Goal
+  const dailyPct = Math.min(100, Math.round((m.todayMinutes / m.dailyMinutesGoal) * 100));
+  const minsLeft = Math.max(0, m.dailyMinutesGoal - m.todayMinutes);
+  document.getElementById('daily-goal-target-label').textContent = `${m.dailyMinutesGoal}m target`;
+  document.getElementById('stat-daily-mins-big').textContent = `${m.todayMinutes}m`;
+  document.getElementById('stat-daily-mins-sub').textContent = minsLeft > 0
+    ? `${minsLeft} min left today`
+    : 'Daily goal hit ✓';
+  document.getElementById('daily-goal-progress-bar').style.width = `${dailyPct}%`;
 
   // Yearly Goal
   const goalPct = Math.min(100, Math.round((m.completedCount / m.yearlyGoal) * 100));
@@ -978,11 +1004,12 @@ function renderTimeline() {
   const booksById = new Map(state.books.map((b) => [b.Book_ID, b]));
   let html = '';
   groups.forEach((entries, dateIso) => {
+    const totalDayMins = entries.reduce((sum, l) => sum + estimateLogMinutes(l), 0);
     html += `
       <div class="timeline-day">
         <div class="timeline-date-head">
           <span class="type-label type-label-primary">${escapeHtml(formatFullDate(dateIso))}</span>
-          <span class="type-label tabular-nums">${entries.length} session${entries.length === 1 ? '' : 's'}</span>
+          <span class="type-label tabular-nums">${entries.length} session${entries.length === 1 ? '' : 's'} · ${totalDayMins}m read</span>
         </div>
         ${entries.map((l) => {
           const book = booksById.get(l.Book_ID);
