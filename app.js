@@ -39,6 +39,7 @@ const state = {
   },
   detailBookId: '',
   olResults: [],
+  addBookEbookUnit: 'percent', // 'percent' | 'pages'
 };
 
 /* ---------- Date & Format Helpers ---------- */
@@ -1225,10 +1226,19 @@ function openAddBookModal(editBook = null) {
   if (isEdit && editBook.Format === 'Audiobook') {
     document.getElementById('book-total-hours').value = Math.floor(editBook.Total_Units / 60);
     document.getElementById('book-total-mins').value = Math.round(editBook.Total_Units % 60);
-    document.getElementById('book-current-units').value = editBook.Current_Units;
+    document.getElementById('book-start-hours').value = Math.floor(editBook.Current_Units / 60);
+    document.getElementById('book-start-mins').value = Math.round(editBook.Current_Units % 60);
+    document.getElementById('book-current-units').value = 0;
+  } else if (isEdit && editBook.Format === 'Ebook') {
+    state.addBookEbookUnit = 'percent';
+    document.getElementById('book-total-pages').value = editBook.Total_Units;
+    document.getElementById('book-current-units').value = editBook.Progress_Percent || 0;
   } else {
+    state.addBookEbookUnit = 'percent';
     document.getElementById('book-total-pages').value = isEdit ? editBook.Total_Units : 300;
     document.getElementById('book-current-units').value = isEdit ? editBook.Current_Units : 0;
+    document.getElementById('book-start-hours').value = 0;
+    document.getElementById('book-start-mins').value = 0;
   }
 
   syncAddBookFormatFields();
@@ -1236,10 +1246,34 @@ function openAddBookModal(editBook = null) {
 }
 
 function syncAddBookFormatFields() {
-  const isAudio = document.getElementById('book-format').value === 'Audiobook';
+  const format = document.getElementById('book-format').value;
+  const isAudio = format === 'Audiobook';
+  const isEbook = format === 'Ebook';
+
   document.getElementById('book-total-pages-wrap').hidden = isAudio;
   document.getElementById('book-total-audio-wrap').hidden = !isAudio;
-  document.getElementById('book-current-label').textContent = isAudio ? 'Current Minutes Listened' : 'Starting Page';
+  document.getElementById('book-current-single-wrap').hidden = isAudio;
+  document.getElementById('book-current-audio-wrap').hidden = !isAudio;
+  document.getElementById('book-ebook-start-toggle').hidden = !isEbook;
+
+  const curInput = document.getElementById('book-current-units');
+  const curLabel = document.getElementById('book-current-label');
+
+  if (isEbook) {
+    const usePct = state.addBookEbookUnit === 'percent';
+    document.getElementById('book-ebook-unit-percent').classList.toggle('active', usePct);
+    document.getElementById('book-ebook-unit-pages').classList.toggle('active', !usePct);
+    curLabel.textContent = usePct ? 'Starting %' : 'Starting Page';
+    if (usePct) {
+      curInput.max = '100';
+      if (Number(curInput.value) > 100) curInput.value = 0;
+    } else {
+      curInput.removeAttribute('max');
+    }
+  } else if (!isAudio) {
+    curLabel.textContent = 'Starting Page';
+    curInput.removeAttribute('max');
+  }
 }
 
 async function searchOpenLibrary() {
@@ -1661,6 +1695,14 @@ function bindEvents() {
 
   // Add / Edit Book Modal
   document.getElementById('book-format').addEventListener('change', syncAddBookFormatFields);
+  document.getElementById('book-ebook-unit-percent').addEventListener('click', () => {
+    state.addBookEbookUnit = 'percent';
+    syncAddBookFormatFields();
+  });
+  document.getElementById('book-ebook-unit-pages').addEventListener('click', () => {
+    state.addBookEbookUnit = 'pages';
+    syncAddBookFormatFields();
+  });
   document.getElementById('ol-search-btn').addEventListener('click', searchOpenLibrary);
   document.getElementById('ol-search-input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -1674,17 +1716,28 @@ function bindEvents() {
     const btn = document.getElementById('add-book-save-btn');
     const editId = document.getElementById('book-edit-id').value;
     const format = document.getElementById('book-format').value;
-    const totalUnits = format === 'Audiobook'
+    const totalUnits = Math.max(1, format === 'Audiobook'
       ? (Number(document.getElementById('book-total-hours').value) || 0) * 60 + (Number(document.getElementById('book-total-mins').value) || 0)
-      : (Number(document.getElementById('book-total-pages').value) || 0);
+      : (Number(document.getElementById('book-total-pages').value) || 0));
+
+    let currentUnits = 0;
+    if (format === 'Audiobook') {
+      currentUnits = (Number(document.getElementById('book-start-hours').value) || 0) * 60
+        + (Number(document.getElementById('book-start-mins').value) || 0);
+    } else if (format === 'Ebook' && state.addBookEbookUnit === 'percent') {
+      const pct = Math.max(0, Math.min(100, Number(document.getElementById('book-current-units').value) || 0));
+      currentUnits = Math.round((pct / 100) * totalUnits);
+    } else {
+      currentUnits = Number(document.getElementById('book-current-units').value) || 0;
+    }
 
     const payload = {
       Title: document.getElementById('book-title').value,
       Author: document.getElementById('book-author').value,
       Format: format,
       Status: document.getElementById('book-status').value,
-      Total_Units: Math.max(1, totalUnits),
-      Current_Units: Number(document.getElementById('book-current-units').value) || 0,
+      Total_Units: totalUnits,
+      Current_Units: Math.max(0, Math.min(totalUnits, currentUnits)),
       Start_Date: document.getElementById('book-start-date').value,
       Cover_URL: document.getElementById('book-cover-url').value,
       Review_Notes: document.getElementById('book-notes').value,

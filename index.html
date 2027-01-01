@@ -604,9 +604,25 @@
         </div>
 
         <div class="field-row">
-          <div class="field">
-            <label for="book-current-units" id="book-current-label" class="type-label">Starting Page</label>
+          <div class="field" id="book-current-single-wrap">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <label for="book-current-units" id="book-current-label" class="type-label">Starting Page</label>
+              <div id="book-ebook-start-toggle" class="segmented" role="group" aria-label="Ebook starting unit" hidden style="padding:2px;">
+                <button type="button" id="book-ebook-unit-percent" class="active" style="padding:2px 8px;font-size:10px;">%</button>
+                <button type="button" id="book-ebook-unit-pages" style="padding:2px 8px;font-size:10px;">Pages</button>
+              </div>
+            </div>
             <input id="book-current-units" type="number" min="0" class="input tabular-nums" value="0">
+          </div>
+          <div id="book-current-audio-wrap" class="field-row" hidden>
+            <div class="field">
+              <label for="book-start-hours" class="type-label">Starting Hours</label>
+              <input id="book-start-hours" type="number" min="0" max="500" class="input tabular-nums" value="0">
+            </div>
+            <div class="field">
+              <label for="book-start-mins" class="type-label">Starting Mins</label>
+              <input id="book-start-mins" type="number" min="0" max="59" class="input tabular-nums" value="0">
+            </div>
           </div>
           <div class="field">
             <label for="book-start-date" class="type-label">Start Date</label>
