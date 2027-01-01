@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Soumith’s Reading Log</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Commissioner:wght@400;500;600&family=Space+Mono&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@300..600,0..1&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="global-loading" class="loading-bar" hidden aria-hidden="true"></div>
+
+  <!-- PIN Unlock Overlay (shown when Apps Script URL is configured & PIN not verified) -->
+  <div id="pin-overlay" class="pin-overlay" hidden>
+    <div class="pin-card">
+      <div class="brand-mark">
+        <span class="material-symbols-outlined" style="font-size:26px;">auto_stories</span>
+        <span class="brand-name" style="font-size:34px;">Soumith</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <span class="type-label">Soumith’s Private Studio</span>
+        <h1 class="type-headline-md" style="color:var(--primary);">Enter your PIN</h1>
+        <p class="type-body type-muted">Unlocked devices stay signed in locally via your browser storage.</p>
+      </div>
+      <form id="pin-form" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="field">
+          <label for="pin-input" class="type-label">Access PIN</label>
+          <input id="pin-input" type="password" inputmode="numeric" autocomplete="current-password" class="input" placeholder="••••" required>
+        </div>
+        <p id="pin-error" class="type-body" style="color:var(--error);" hidden></p>
+        <button id="pin-submit-btn" type="submit" class="btn btn-primary" style="width:100%;">
+          Unlock Studio
+        </button>
+        <button id="pin-demo-btn" type="button" class="btn btn-secondary" style="width:100%;">
+          Use Demo Mode Instead
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- App Shell -->
+  <div class="app-shell">
+    <!-- Desktop Left Numbered Chapter Rail -->
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <div class="brand-row">
+          <div class="brand-mark">
+            <span class="material-symbols-outlined">auto_stories</span>
+            <span class="brand-name">Soumith</span>
+          </div>
+          <span class="type-label">ED. 27</span>
+        </div>
+
+        <nav class="side-nav" aria-label="Primary">
+          <button type="button" class="nav-item active" data-view="today">
+            <span class="nav-item-left"><span class="nav-num">01</span><span class="nav-text">Today</span></span>
+            <span class="nav-dot"></span>
+          </button>
+          <button type="button" class="nav-item" data-view="library">
+            <span class="nav-item-left"><span class="nav-num">02</span><span class="nav-text">Library</span></span>
+            <span class="nav-dot"></span>
+          </button>
+          <button type="button" class="nav-item" data-view="timeline">
+            <span class="nav-item-left"><span class="nav-num">03</span><span class="nav-text">Timeline</span></span>
+            <span class="nav-dot"></span>
+          </button>
+          <button type="button" class="nav-item" data-view="settings">
+            <span class="nav-item-left"><span class="nav-num">04</span><span class="nav-text">Settings</span></span>
+            <span class="nav-dot"></span>
+          </button>
+        </nav>
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button type="button" class="btn btn-primary" style="width:100%;" data-action="open-log">
+            <span class="material-symbols-outlined">edit_note</span>
+            Log Progress
+          </button>
+          <button type="button" class="btn btn-secondary" style="width:100%;" data-action="open-add">
+            <span class="material-symbols-outlined">add</span>
+            Add Book
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-bottom">
+        <button id="conn-badge-desktop" type="button" class="mode-badge" data-view="settings" title="Configure Google Sheets connection">
+          <span class="dot"></span>
+          <span id="conn-badge-text">Demo Mode</span>
+        </button>
+        <div class="profile-row">
+          <div class="avatar">SL</div>
+          <div style="display:flex;flex-direction:column;">
+            <span style="font-weight:500;font-size:13px;">Soumith</span>
+            <span id="sidebar-summary" class="type-label tabular-nums">0 books · 2027</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Sticky Top Bar -->
+    <header class="mobile-header">
+      <div class="brand-mark">
+        <span class="material-symbols-outlined">auto_stories</span>
+        <span class="brand-name" style="font-size:24px;">Soumith</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" class="chip chip-accent tabular-nums" id="mobile-streak-chip">
+          <span class="material-symbols-outlined" style="font-size:14px;">local_fire_department</span>
+          <span id="mobile-streak-val">0d</span>
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" data-action="open-log">
+          <span class="material-symbols-outlined" style="font-size:16px;">add</span>
+          Log
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+
+      <!-- ============ VIEW 01: TODAY / DASHBOARD ============ -->
+      <section id="view-today" class="view">
+        <div class="band-sage">
+          <div class="container">
+            <header class="page-header">
+              <div class="page-header-left">
+                <span id="today-date-label" class="type-label tabular-nums">FRI, JAN 01 · CHAPTER 01</span>
+                <h1 class="type-headline-lg page-header-title">Soumith’s Reading Studio</h1>
+              </div>
+              <div class="page-header-actions">
+                <button type="button" class="btn btn-secondary btn-sm" data-action="open-add">
+                  <span class="material-symbols-outlined">add</span>
+                  Add Book
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" data-action="open-log">
+                  <span class="material-symbols-outlined">edit_note</span>
+                  Log Today
+                </button>
+                <span id="desktop-streak-pill" class="chip chip-accent tabular-nums">
+                  <span class="material-symbols-outlined" style="font-size:15px;">check_circle</span>
+                  <span id="desktop-streak-text">0d Streak</span>
+                </span>
+              </div>
+            </header>
+
+            <!-- Folded Monograph Sheet -->
+            <div class="monograph-sheet">
+              <!-- Column 1: Active Edition -->
+              <div id="featured-book-col" class="sheet-col">
+                <!-- Populated by JS -->
+              </div>
+
+              <!-- Column 2: Streak + Yearly Goal -->
+              <div class="sheet-col sheet-col-split">
+                <div class="sheet-fold">
+                  <div class="fold-head">
+                    <span class="type-label">02 · Streak</span>
+                    <span class="material-symbols-outlined" style="color:var(--primary);">local_fire_department</span>
+                  </div>
+                  <div>
+                    <p id="stat-streak-big" class="type-display-lg tabular-nums" style="color:var(--primary);">0d</p>
+                    <p id="stat-streak-sub" class="type-body type-muted">Log today to extend</p>
+                  </div>
+                  <div id="streak-strip" class="streak-strip" aria-label="7-day reading streak"></div>
+                </div>
+
+                <div class="sheet-fold">
+                  <div class="fold-head">
+                    <span class="type-label">03 · Yearly Goal</span>
+                    <span id="goal-target-label" class="type-label type-label-secondary tabular-nums">24 target</span>
+                  </div>
+                  <div>
+                    <p id="stat-goal-big" class="type-display-lg tabular-nums" style="color:var(--primary);">0</p>
+                    <p id="stat-goal-sub" class="type-body type-muted tabular-nums">0 of 24 books finished</p>
+                  </div>
+                  <div class="progress-track">
+                    <div id="goal-progress-bar" class="progress-fill accent" style="width: 0%;"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Column 3: Weekly Rhythm + Activity Heatmap -->
+              <div class="sheet-col">
+                <div style="display:flex;flex-direction:column;gap:12px;">
+                  <div class="fold-head">
+                    <span class="type-label">04 · Weekly Rhythm</span>
+                    <span id="weekly-sessions-label" class="type-label type-label-primary tabular-nums">0 sessions</span>
+                  </div>
+                  <div id="weekly-rhythm-chart" class="rhythm-chart" aria-label="Last 7 days reading activity"></div>
+                </div>
+
+                <div class="heatmap-card">
+                  <div class="fold-head">
+                    <span class="type-label">12-Week Activity</span>
+                    <span id="heatmap-days-label" class="type-label tabular-nums">0 active days</span>
+                  </div>
+                  <div id="activity-heatmap" class="heatmap-grid" aria-label="Reading activity heatmap"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Stats Row -->
+            <div class="stats-strip">
+              <div class="stat-card">
+                <span class="type-label">Books Finished</span>
+                <span id="qs-completed" class="stat-value tabular-nums">0</span>
+                <span id="qs-goal-pct" class="type-body type-muted tabular-nums">0% of yearly goal</span>
+              </div>
+              <div class="stat-card">
+                <span class="type-label">Pages Read</span>
+                <span id="qs-pages" class="stat-value tabular-nums">0</span>
+                <span class="type-body type-muted">Physical &amp; ebook</span>
+              </div>
+              <div class="stat-card">
+                <span class="type-label">Audio Hours</span>
+                <span id="qs-audio" class="stat-value tabular-nums">0.0h</span>
+                <span class="type-body type-muted">Listened total</span>
+              </div>
+              <div class="stat-card">
+                <span class="type-label">Active Shelf</span>
+                <span id="qs-active" class="stat-value tabular-nums">0</span>
+                <span id="qs-tbr" class="type-body type-muted tabular-nums">0 in TBR queue</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lower Warm Cream Band: Currently Reading Shelf -->
+        <div class="band-cream">
+          <div class="container">
+            <div class="section-header">
+              <div class="section-title-group">
+                <span class="type-label">05 · Shelf</span>
+                <h2 class="type-headline-md" style="color:var(--primary);">Currently Reading</h2>
+              </div>
+              <span id="cr-count-label" class="type-label tabular-nums">0 active books</span>
+            </div>
+            <div id="currently-reading-grid" class="books-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ VIEW 02: LIBRARY ============ -->
+      <section id="view-library" class="view" hidden>
+        <div class="band-sage">
+          <div class="container">
+            <header class="page-header">
+              <div class="page-header-left">
+                <span class="type-label">CHAPTER 02 · ARCHIVE</span>
+                <h1 class="type-headline-lg page-header-title">Library &amp; Reading Shelf</h1>
+              </div>
+              <div class="page-header-actions">
+                <button type="button" class="btn btn-primary" data-action="open-add">
+                  <span class="material-symbols-outlined">add</span>
+                  Add Book
+                </button>
+              </div>
+            </header>
+
+            <div class="filter-bar">
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <div id="status-filters" class="chip-group" role="group" aria-label="Filter by status">
+                  <button type="button" class="chip active" data-status="All">All</button>
+                  <button type="button" class="chip" data-status="Currently Reading">Currently Reading</button>
+                  <button type="button" class="chip" data-status="Completed">Completed</button>
+                  <button type="button" class="chip" data-status="TBR">TBR</button>
+                  <button type="button" class="chip" data-status="DNF">DNF</button>
+                </div>
+                <div id="format-filters" class="chip-group" role="group" aria-label="Filter by format">
+                  <button type="button" class="chip active" data-format="All">All Formats</button>
+                  <button type="button" class="chip" data-format="Physical">Physical</button>
+                  <button type="button" class="chip" data-format="Ebook">Ebook</button>
+                  <button type="button" class="chip" data-format="Audiobook">Audiobook</button>
+                </div>
+              </div>
+              <div class="search-input-wrap">
+                <span class="material-symbols-outlined">search</span>
+                <input id="library-search" type="search" class="input" placeholder="Filter by title or author…">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="band-cream">
+          <div class="container">
+            <div class="section-header">
+              <span id="library-count-label" class="type-label tabular-nums">0 books shown</span>
+            </div>
+            <div id="library-grid" class="books-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ VIEW 03: TIMELINE ============ -->
+      <section id="view-timeline" class="view" hidden>
+        <div class="band-sage">
+          <div class="container">
+            <header class="page-header">
+              <div class="page-header-left">
+                <span class="type-label">CHAPTER 03 · DIARY</span>
+                <h1 class="type-headline-lg page-header-title">Historical Reading Timeline</h1>
+              </div>
+              <div class="page-header-actions">
+                <button type="button" class="btn btn-primary" data-action="open-log">
+                  <span class="material-symbols-outlined">edit_note</span>
+                  Log Reading Entry
+                </button>
+              </div>
+            </header>
+            <div class="filter-bar">
+              <div class="search-input-wrap" style="max-width:420px;">
+                <span class="material-symbols-outlined">search</span>
+                <input id="timeline-search" type="search" class="input" placeholder="Search notes or book titles…">
+              </div>
+              <span id="timeline-count-label" class="type-label tabular-nums">0 entries logged</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="band-cream">
+          <div class="container">
+            <div id="timeline-container" class="timeline-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ VIEW 04: SETTINGS ============ -->
+      <section id="view-settings" class="view" hidden>
+        <div class="band-sage">
+          <div class="container">
+            <header class="page-header">
+              <div class="page-header-left">
+                <span class="type-label">CHAPTER 04 · CONFIGURATION</span>
+                <h1 class="type-headline-lg page-header-title">Settings &amp; Cloud Sync</h1>
+              </div>
+            </header>
+          </div>
+        </div>
+
+        <div class="band-cream">
+          <div class="container">
+            <div class="settings-grid">
+              <form id="settings-connection-form" class="panel-card">
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <span class="type-label">Google Sheets Backend</span>
+                  <h2 class="type-headline-md" style="color:var(--primary);">Apps Script Connection</h2>
+                </div>
+                <p class="type-body type-muted">
+                  Leave blank to stay in <strong>Demo Mode</strong> (localStorage). Paste your deployed Apps Script Web App URL to sync with Google Sheets.
+                </p>
+                <div class="field">
+                  <label for="set-script-url" class="type-label">Web App URL</label>
+                  <input id="set-script-url" type="url" class="input" placeholder="https://script.google.com/macros/s/.../exec">
+                </div>
+                <div class="field">
+                  <label for="set-pin" class="type-label">Saved Access PIN</label>
+                  <input id="set-pin" type="password" inputmode="numeric" class="input" placeholder="Enter SECRET_PIN from Code.gs">
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                  <button type="submit" class="btn btn-primary" id="save-conn-btn">Save &amp; Sync</button>
+                  <button type="button" class="btn btn-secondary" id="refresh-sync-btn">Sync Now</button>
+                  <button type="button" class="btn btn-ghost" id="clear-pin-btn">Lock / Clear PIN</button>
+                </div>
+              </form>
+
+              <form id="settings-goals-form" class="panel-card">
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <span class="type-label">Reading Targets</span>
+                  <h2 class="type-headline-md" style="color:var(--primary);">Yearly Goals &amp; Data</h2>
+                </div>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="set-yearly-goal" class="type-label">Yearly Book Goal</label>
+                    <input id="set-yearly-goal" type="number" min="1" max="500" class="input tabular-nums" value="24">
+                  </div>
+                  <div class="field">
+                    <label for="set-daily-goal" class="type-label">Daily Goal (mins)</label>
+                    <input id="set-daily-goal" type="number" min="5" max="600" class="input tabular-nums" value="40">
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary" id="save-goals-btn" style="align-self:flex-start;">
+                  Save Goals
+                </button>
+                <div style="padding-top:16px;border-top:1px solid var(--outline);display:flex;flex-wrap:wrap;gap:8px;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="export-json-btn">
+                    <span class="material-symbols-outlined">download</span>
+                    Export JSON Backup
+                  </button>
+                  <button type="button" class="btn btn-danger btn-sm" id="reset-demo-btn">
+                    Reset Demo Data
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Mobile Fixed 4-Item Bottom Tab Bar -->
+    <nav class="mobile-nav" aria-label="Bottom navigation">
+      <button type="button" class="mobile-nav-btn active" data-view="today">
+        <span class="material-symbols-outlined">today</span>
+        <span>Today</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-view="library">
+        <span class="material-symbols-outlined">menu_book</span>
+        <span>Library</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-view="timeline">
+        <span class="material-symbols-outlined">history</span>
+        <span>Timeline</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-view="settings">
+        <span class="material-symbols-outlined">settings</span>
+        <span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ============ MODAL 1: DAILY PROGRESS UPDATE ============ -->
+  <dialog id="log-dialog" class="app-dialog" aria-labelledby="log-dialog-title">
+    <header class="modal-header">
+      <div>
+        <span class="type-label">01 · Daily Log</span>
+        <h2 id="log-dialog-title" class="type-headline-md" style="color:var(--primary);">Update Reading Progress</h2>
+      </div>
+      <button type="button" class="btn-icon" data-close="log-dialog" aria-label="Close modal">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </header>
+
+    <form id="log-form" style="display:flex;flex-direction:column;min-height:0;flex:1;">
+      <div class="modal-body">
+        <!-- Date Selector -->
+        <div class="preview-box">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="material-symbols-outlined" style="color:var(--primary);">calendar_today</span>
+            <span class="type-label">Reading Date</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" class="btn-icon" style="width:32px;height:32px;" id="log-date-prev" aria-label="Previous day">
+              <span class="material-symbols-outlined">chevron_left</span>
+            </button>
+            <input id="log-date" type="date" class="input tabular-nums" style="width:auto;padding:5px 10px;" required>
+            <button type="button" class="btn-icon" style="width:32px;height:32px;" id="log-date-next" aria-label="Next day">
+              <span class="material-symbols-outlined">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Book Picker -->
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="fold-head">
+            <span class="type-label">02 · Select Book</span>
+            <select id="log-book-select" class="select" style="width:auto;max-width:240px;padding:4px 8px;font-size:12px;"></select>
+          </div>
+          <div id="log-picker-strip" class="picker-strip"></div>
+        </div>
+
+        <!-- Controls Band -->
+        <div class="modal-band">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+            <span class="type-label">03 · Log Mode &amp; Unit</span>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              <div class="segmented" role="group" aria-label="Logging mode">
+                <button type="button" id="log-mode-session" class="active">Session (+)</button>
+                <button type="button" id="log-mode-position">Bookmark (=)</button>
+              </div>
+              <div class="segmented" role="group" aria-label="Progress unit">
+                <button type="button" id="log-unit-primary" class="active">Pages</button>
+                <button type="button" id="log-unit-percent">% Read</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pages / Percent Input -->
+          <div id="log-single-input-wrap" class="field">
+            <label id="log-single-label" for="log-single-input" class="type-body">Read today (pages)</label>
+            <input id="log-single-input" type="number" min="0" step="1" class="input num-input-lg tabular-nums" value="25">
+          </div>
+
+          <!-- Audiobook Hours + Minutes Input -->
+          <div id="log-audio-input-wrap" class="field-row" hidden>
+            <div class="field">
+              <label for="log-audio-hours" class="type-body">Hours</label>
+              <input id="log-audio-hours" type="number" min="0" max="500" class="input num-input-lg tabular-nums" value="0">
+            </div>
+            <div class="field">
+              <label for="log-audio-mins" class="type-body">Minutes</label>
+              <input id="log-audio-mins" type="number" min="0" max="59" class="input num-input-lg tabular-nums" value="30">
+            </div>
+          </div>
+
+          <!-- Quick Increment Chips -->
+          <div id="log-quick-chips" class="chip-group"></div>
+
+          <!-- Preview Box -->
+          <div class="preview-box">
+            <span class="type-label">Updated Standing</span>
+            <span id="log-preview-text" class="type-body tabular-nums" style="font-weight:500;">—</span>
+          </div>
+        </div>
+
+        <!-- Optional Completion Rating (auto-shown when reaching 100%) -->
+        <div id="log-completion-box" class="panel-card" style="background:var(--surface-tint);gap:10px;padding:14px;" hidden>
+          <span class="type-label type-label-primary">🎉 Completed! Optional quick rating</span>
+          <div id="log-rating-picker" class="star-picker" role="group" aria-label="Rate this book"></div>
+          <textarea id="log-review-input" class="textarea" placeholder="Quick final thought or review…"></textarea>
+        </div>
+
+        <!-- Daily Session Note / Quote -->
+        <div class="field">
+          <label for="log-note" class="type-label">Session Note / Favorite Quote (Optional)</label>
+          <textarea id="log-note" class="textarea" placeholder="A thought, chapter highlight, or memorable line from today…"></textarea>
+        </div>
+      </div>
+
+      <footer class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="log-dialog">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="log-save-btn">Save Reading Log</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ============ MODAL 2: ADD / EDIT BOOK (OPEN LIBRARY SEARCH) ============ -->
+  <dialog id="add-dialog" class="app-dialog" aria-labelledby="add-dialog-title">
+    <header class="modal-header">
+      <div>
+        <span class="type-label">Library Entry</span>
+        <h2 id="add-dialog-title" class="type-headline-md" style="color:var(--primary);">Add a Book</h2>
+      </div>
+      <button type="button" class="btn-icon" data-close="add-dialog" aria-label="Close modal">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </header>
+
+    <form id="add-book-form" style="display:flex;flex-direction:column;min-height:0;flex:1;">
+      <input type="hidden" id="book-edit-id">
+      <div class="modal-body">
+        <!-- Open Library Search -->
+        <div id="ol-search-section" class="modal-band" style="margin-top:calc(var(--sp-lg) * -1);border-top:none;">
+          <span class="type-label">Search Open Library (Auto-Fill)</span>
+          <div style="display:flex;gap:8px;">
+            <div class="search-input-wrap" style="max-width:none;">
+              <span class="material-symbols-outlined">search</span>
+              <input id="ol-search-input" type="search" class="input" placeholder="Search title, author, or ISBN…">
+            </div>
+            <button type="button" class="btn btn-secondary" id="ol-search-btn">Search</button>
+          </div>
+          <div id="ol-status" class="type-label" hidden></div>
+          <div id="ol-results" class="ol-results" hidden></div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="book-title" class="type-label">Title *</label>
+            <input id="book-title" type="text" class="input" required placeholder="e.g. Orbital">
+          </div>
+          <div class="field">
+            <label for="book-author" class="type-label">Author *</label>
+            <input id="book-author" type="text" class="input" required placeholder="e.g. Samantha Harvey">
+          </div>
+        </div>
+
+        <div class="field-row-3">
+          <div class="field">
+            <label for="book-format" class="type-label">Format</label>
+            <select id="book-format" class="select">
+              <option value="Physical">Physical</option>
+              <option value="Ebook">Ebook</option>
+              <option value="Audiobook">Audiobook</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="book-status" class="type-label">Status</label>
+            <select id="book-status" class="select">
+              <option value="Currently Reading">Currently Reading</option>
+              <option value="TBR">TBR</option>
+              <option value="Completed">Completed</option>
+              <option value="DNF">DNF</option>
+            </select>
+          </div>
+          <div class="field" id="book-total-pages-wrap">
+            <label for="book-total-pages" class="type-label">Total Pages</label>
+            <input id="book-total-pages" type="number" min="1" class="input tabular-nums" value="300">
+          </div>
+        </div>
+
+        <!-- Audiobook Total Length -->
+        <div id="book-total-audio-wrap" class="field-row" hidden>
+          <div class="field">
+            <label for="book-total-hours" class="type-label">Total Hours</label>
+            <input id="book-total-hours" type="number" min="0" class="input tabular-nums" value="8">
+          </div>
+          <div class="field">
+            <label for="book-total-mins" class="type-label">Total Minutes</label>
+            <input id="book-total-mins" type="number" min="0" max="59" class="input tabular-nums" value="30">
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="book-current-units" id="book-current-label" class="type-label">Starting Page</label>
+            <input id="book-current-units" type="number" min="0" class="input tabular-nums" value="0">
+          </div>
+          <div class="field">
+            <label for="book-start-date" class="type-label">Start Date</label>
+            <input id="book-start-date" type="date" class="input tabular-nums">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="book-cover-url" class="type-label">Cover Image URL (Optional)</label>
+          <input id="book-cover-url" type="url" class="input" placeholder="https://covers.openlibrary.org/b/id/...-M.jpg">
+        </div>
+
+        <div class="field">
+          <label for="book-notes" class="type-label">Notes / Review</label>
+          <textarea id="book-notes" class="textarea" placeholder="Why you picked it up, edition notes, or review…"></textarea>
+        </div>
+      </div>
+
+      <footer class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="add-dialog">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="add-book-save-btn">Save Book</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ============ MODAL 3: BOOK DETAIL & HISTORY ============ -->
+  <dialog id="detail-dialog" class="app-dialog" aria-labelledby="detail-dialog-title">
+    <header class="modal-header">
+      <div>
+        <span id="detail-format-label" class="type-label">Physical</span>
+        <h2 id="detail-dialog-title" class="type-headline-md" style="color:var(--primary);">Book Title</h2>
+      </div>
+      <button type="button" class="btn-icon" data-close="detail-dialog" aria-label="Close modal">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </header>
+
+    <div id="detail-body" class="modal-body"></div>
+
+    <footer class="modal-footer" style="justify-content:space-between;">
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-danger btn-sm" id="detail-delete-btn">Delete</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="detail-edit-btn">Edit</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="detail-dialog">Close</button>
+        <button type="button" class="btn btn-primary btn-sm" id="detail-log-btn">+ Log Progress</button>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
