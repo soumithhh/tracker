@@ -1116,15 +1116,15 @@ function syncLogModalControls() {
     }
   }
 
-  // Quick increment chips
+  // Quick increment chips (+ Finish Book button always available in both modes)
   const chips = document.getElementById('log-quick-chips');
   if (isSession) {
     const vals = isPercent ? [5, 10, 15, 25] : isAudio ? [15, 30, 45, 60] : [10, 20, 30, 50];
     chips.innerHTML = vals.map((v) =>
       `<button type="button" class="chip" data-quick-add="${v}">+${v}${isPercent ? '%' : isAudio ? 'm' : 'p'}</button>`
-    ).join('');
+    ).join('') + `<button type="button" class="chip chip-accent" data-quick-finish="1">Mark 100% Finished</button>`;
   } else {
-    chips.innerHTML = `<button type="button" class="chip" data-quick-finish="1">Mark 100% Finished</button>`;
+    chips.innerHTML = `<button type="button" class="chip chip-accent" data-quick-finish="1">Mark 100% Finished</button>`;
   }
 
   updateLogPreview();
@@ -1175,8 +1175,11 @@ function computeLogCalculation() {
 function updateLogPreview() {
   const calc = computeLogCalculation();
   const { book, prev, nextUnits, delta, pctAfter } = calc;
+  const deltaLabel = delta < 0
+    ? `moved back ${formatUnits(Math.abs(delta), book.Format).replace(/^p\.\s*/, '')}${book.Format === 'Audiobook' ? '' : ' pages'}`
+    : formatDelta(delta, book.Format);
   document.getElementById('log-preview-text').textContent =
-    `${book.Title}: ${formatUnits(prev, book.Format)} → ${formatUnits(nextUnits, book.Format)} (${formatDelta(delta, book.Format)}, ${pctAfter}%)`;
+    `${book.Title}: ${formatUnits(prev, book.Format)} → ${formatUnits(nextUnits, book.Format)} (${deltaLabel}, ${pctAfter}%)`;
 
   const compBox = document.getElementById('log-completion-box');
   compBox.hidden = pctAfter < 100;
@@ -1256,7 +1259,7 @@ async function searchOpenLibrary() {
   resultsEl.hidden = true;
 
   try {
-    const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=8`);
+    const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=8&fields=key,title,author_name,cover_i,number_of_pages_median,edition_key`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const docs = data.docs || [];
@@ -1421,7 +1424,7 @@ function openDetailModal(bookId) {
 /* ---------- Event Listeners ---------- */
 function bindEvents() {
   // Navigation
-  document.addEventListener('click', (e) => {
+  document.addEventListener('click', async (e) => {
     const navBtn = e.target.closest('[data-view]');
     if (navBtn) {
       switchView(navBtn.dataset.view);
@@ -1482,13 +1485,22 @@ function bindEvents() {
     const quickFinish = e.target.closest('[data-quick-finish]');
     if (quickFinish) {
       const book = getSelectedLogBook();
+      const total = Math.max(0, Number(book.Total_Units) || 0);
+      const prev = Math.max(0, Number(book.Current_Units) || 0);
+      const isSession = state.logModal.logMode === 'Session';
+
       if (state.logModal.unit === 'Percentage') {
-        document.getElementById('log-single-input').value = 100;
+        document.getElementById('log-single-input').value = isSession
+          ? Math.max(0, 100 - (Number(book.Progress_Percent) || 0))
+          : 100;
       } else if (book.Format === 'Audiobook') {
-        document.getElementById('log-audio-hours').value = Math.floor(book.Total_Units / 60);
-        document.getElementById('log-audio-mins').value = Math.round(book.Total_Units % 60);
+        const target = isSession ? Math.max(0, total - prev) : total;
+        document.getElementById('log-audio-hours').value = Math.floor(target / 60);
+        document.getElementById('log-audio-mins').value = Math.round(target % 60);
       } else {
-        document.getElementById('log-single-input').value = book.Total_Units;
+        document.getElementById('log-single-input').value = isSession
+          ? Math.max(0, total - prev)
+          : total;
       }
       updateLogPreview();
       return;
@@ -1498,16 +1510,41 @@ function bindEvents() {
     if (olBtn) {
       const d = state.olResults[Number(olBtn.dataset.olIdx)];
       if (d) {
+        const statusEl = document.getElementById('ol-status');
         document.getElementById('book-title').value = d.title || '';
         document.getElementById('book-author').value = Array.isArray(d.author_name) ? d.author_name.slice(0, 2).join(', ') : '';
-        if (d.number_of_pages_median) {
-          document.getElementById('book-total-pages').value = d.number_of_pages_median;
-        }
         document.getElementById('book-cover-url').value = d.cover_i
           ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg`
           : '';
         document.getElementById('ol-results').hidden = true;
-        document.getElementById('ol-status').textContent = 'Auto-filled! Adjust any field below before saving.';
+
+        let pageCount = d.number_of_pages_median || null;
+        if (!pageCount && Array.isArray(d.edition_key) && d.edition_key.length > 0) {
+          statusEl.textContent = 'Auto-filled! Fetching page count from Open Library…';
+          const keysToTry = d.edition_key.slice(0, 3);
+          for (const edKey of keysToTry) {
+            try {
+              const edRes = await fetch(`https://openlibrary.org/books/${encodeURIComponent(edKey)}.json`);
+              if (edRes.ok) {
+                const edData = await edRes.json();
+                if (edData && Number(edData.number_of_pages) > 0) {
+                  pageCount = Number(edData.number_of_pages);
+                  break;
+                }
+              }
+            } catch (_) {
+              // ignore individual edition lookup failures
+            }
+          }
+        }
+
+        if (pageCount) {
+          document.getElementById('book-total-pages').value = pageCount;
+          statusEl.textContent = `Auto-filled (${pageCount} pages)! Adjust any field below before saving.`;
+        } else {
+          document.getElementById('book-total-pages').value = '';
+          statusEl.textContent = 'Auto-filled! Page count not found on Open Library — please enter it below.';
+        }
       }
       return;
     }
